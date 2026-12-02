@@ -20,8 +20,11 @@ plot_si <- function(fit, type = "model_fit", base_size = 8) {
     warning("Regression parameters have been calculated assuming log space. That does not seem to be the case here. Note that the estimates will be wrong.")
   }
 
+  # Indices broken down by e.g. age have a regression for each, so a panel for each
+  cell_cols <- intersect(c("stock", "age"), names(fit$sidat))
+
   x <- fit$sidat %>%
-    dplyr::group_by(.data$name) %>%
+    dplyr::group_by(.data$name, dplyr::across(dplyr::all_of(cell_cols))) %>%
     dplyr::mutate(
       ssr = sum((log(.data$number) - mean(log(.data$observed)))^2),
       sse = sum((log(.data$observed) - log(.data$number))^2),
@@ -61,10 +64,11 @@ plot_si <- function(fit, type = "model_fit", base_size = 8) {
     x$weight <- rep(NA, nrow(x))
   }
 
+  x$cell <- if (length(cell_cols) > 0) paste0(" ", do.call(paste, as.list(x[cell_cols]))) else ""
   x <- x %>%
     dplyr::mutate(
       name = paste0(
-        gsub("surveyindices\\.", "", .data$name), " (len:", .data$length,
+        gsub("surveyindices\\.", "", .data$name), .data$cell, " (len:", .data$length,
         ", a=", round(.data$intercept, 1), ", b=", round(.data$slope, 3),
         ", R2=", round(.data$r2, 2), ", w=", .data$weight, "% of SI max)")
     )
